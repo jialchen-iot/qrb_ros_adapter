@@ -31,6 +31,8 @@
 
   <depend>qrb_ros_transport_image_type</depend>
   <depend>qrb_ros_transport_point_cloud2_type</depend>
+  <!-- Optional in CMake: without it the Livox CustomMsg Flow is disabled. -->
+  <depend>livox_ros_driver2</depend>
 
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>

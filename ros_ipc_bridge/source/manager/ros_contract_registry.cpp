@@ -3,6 +3,7 @@
 
 #include "qrb_ros_adapter/ros_ipc_bridge/manager/ros_contract_registry.hpp"
 
+#include "qrb_ros_adapter/ros_ipc_bridge/flow_bridge/dma_buf_copy_ros_flow_handler.hpp"
 #include "qrb_ros_adapter/ros_ipc_bridge/flow_bridge/dma_buf_ros_flow_handler.hpp"
 #include "qrb_ros_adapter/ros_ipc_bridge/flow_bridge/inline_ros_flow_handler.hpp"
 #include "qrb_ros_adapter/ros_ipc_bridge/flow_bridge/ros_qos.hpp"
@@ -52,20 +53,42 @@ template <typename T>
 inline constexpr bool kHasDmaBufPayload =
     HasDataFdDmaBuffer<T>::value || HasDmabufDmaBuffer<T>::value;
 
+/** @brief A DmaBuf conversion that copies the payload into a plain ROS message. */
+template <typename ConversionT, typename = void>
+struct CopiesDmaBufPayload : std::false_type
+{
+};
+
+template <typename ConversionT>
+struct CopiesDmaBufPayload<ConversionT, std::void_t<decltype(ConversionT::kCopiesDmaBufPayload)>>
+  : std::bool_constant<ConversionT::kCopiesDmaBufPayload>
+{
+};
+
 template <typename RosMessageT, typename ContractT, PayloadClass Payload>
 std::shared_ptr<RosFlowBridgeBase> CreateTypedRosFlowBridge(const char * nodeName,
     std::string_view contractTypeName,
     const rclcpp::NodeOptions & options,
     FlowTerminalCallback terminalCallback)
 {
-  static_assert(kHasDmaBufPayload<RosMessageT> == (Payload == PayloadClass::kDmaBuf),
-      "a DmaBuf mapping needs a ROS message with a DmaBuffer member (data_fd or dmabuf); "
-      "an Inline mapping must not have one");
   std::unique_ptr<RosFlowHandler> handler;
-  if constexpr (Payload == PayloadClass::kInline) {
+  if constexpr (std::is_same_v<RosMessageT, UnavailableRosMessage>) {
+    // The ROS package was not found at build time; CreateFlowBridge reports it.
+    return nullptr;
+  } else if constexpr (Payload == PayloadClass::kInline) {
+    static_assert(!kHasDmaBufPayload<RosMessageT>,
+        "an Inline mapping must not have a ROS message with a DmaBuffer member");
     handler = std::make_unique<InlineRosFlowHandler<RosMessageT, ContractT>>();
+  } else if constexpr (CopiesDmaBufPayload<RosConversion<RosMessageT, ContractT>>::value) {
+    static_assert(Payload == PayloadClass::kDmaBuf);
+    static_assert(!kHasDmaBufPayload<RosMessageT>,
+        "a copying DmaBuf mapping publishes a plain ROS message");
+    handler = std::make_unique<DmaBufCopyRosFlowHandler<RosMessageT, ContractT>>();
   } else {
     static_assert(Payload == PayloadClass::kDmaBuf);
+    static_assert(kHasDmaBufPayload<RosMessageT>,
+        "a DmaBuf mapping needs a ROS message with a DmaBuffer member (data_fd or dmabuf), "
+        "or a conversion with kCopiesDmaBufPayload");
     handler = std::make_unique<DmaBufRosFlowHandler<RosMessageT, ContractT>>();
   }
   return std::make_shared<RosFlowBridgeBase>(
@@ -129,7 +152,11 @@ Status CreateFlowBridge(const RosContractBinding & binding,
 
   try {
     outBridge = binding.createBridge(options, std::move(terminalCallback));
-    return outBridge != nullptr ? Status::kOk : Status::kInternalError;
+    if (outBridge == nullptr) {
+      diagnostic = "Contract ROS message package was not available at build time";
+      return Status::kUnsupportedContract;
+    }
+    return Status::kOk;
   } catch (const std::exception & error) {
     diagnostic = error.what();
     return Status::kResourceError;

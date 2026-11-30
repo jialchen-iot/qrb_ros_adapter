@@ -9,6 +9,7 @@
 #include "qrb_ros_adapter/hcm_ipc_adapter/flow_client/detection_2d_hcm_converter.hpp"
 #include "qrb_ros_adapter/hcm_ipc_adapter/flow_client/detection_3d_hcm_converter.hpp"
 #include "qrb_ros_adapter/hcm_ipc_adapter/flow_client/joint_state_hcm_converter.hpp"
+#include "qrb_ros_adapter/hcm_ipc_adapter/flow_client/livox_custom_msg_hcm_converter.hpp"
 #include "qrb_ros_adapter/hcm_ipc_adapter/flow_client/odometry_hcm_converter.hpp"
 #include "qrb_ros_adapter/hcm_ipc_adapter/flow_client/point_cloud_hcm_converter.hpp"
 #include "qrb_ros_adapter/hcm_ipc_adapter/flow_client/pose_array_hcm_converter.hpp"
@@ -25,6 +26,7 @@
 #include "qrb_ros_adapter/ros_ipc_bridge/flow_bridge/detection_2d_ros_converter.hpp"
 #include "qrb_ros_adapter/ros_ipc_bridge/flow_bridge/detection_3d_ros_converter.hpp"
 #include "qrb_ros_adapter/ros_ipc_bridge/flow_bridge/joint_state_ros_converter.hpp"
+#include "qrb_ros_adapter/ros_ipc_bridge/flow_bridge/livox_custom_msg_ros_converter.hpp"
 #include "qrb_ros_adapter/ros_ipc_bridge/flow_bridge/odometry_ros_converter.hpp"
 #include "qrb_ros_adapter/ros_ipc_bridge/flow_bridge/point_cloud_ros_converter.hpp"
 #include "qrb_ros_adapter/ros_ipc_bridge/flow_bridge/pose_array_ros_converter.hpp"
@@ -48,6 +50,15 @@ QRB_CONTRACT_MAPPING( PointCloud,
     ::qrb::contract::sensor::v1::PointCloud2,
     ::qrb::adapter::PointCloudHcmDescriptor,
     ::qrb::adapter::PointCloudRosMessage, "pointcloud_bridge" )
+
+// HCM to ROS only. The points stay in the DMA-BUF of a PointCloud descriptor;
+// the ROS side copies them into a plain livox_ros_driver2/CustomMsg. Without
+// livox_ros_driver2 at build time the ROS message is UnavailableRosMessage.
+QRB_CONTRACT_MAPPING( LivoxCustomMsg,
+    "qrb.contract.vendor.livox.v1.CustomMsg", DmaBuf,
+    ::qrb::contract::vendor::livox::v1::CustomMsg,
+    ::qrb::adapter::PointCloudHcmDescriptor,
+    ::qrb::adapter::LivoxCustomMsgRosMessage, "livox_custom_msg_bridge" )
 
 QRB_CONTRACT_MAPPING( Odometry,
     "qrb.contract.nav.v1.Odometry", Inline,

@@ -213,6 +213,28 @@ private:
 };
 
 /**
+ * @brief Read-only view of a received DMA-BUF payload, mapped by the handler.
+ *
+ * Used by conversions that copy the payload into a plain ROS message instead of
+ * passing a DMA-BUF on; `data` starts at the IPC payload offset.
+ */
+struct ContractToRosBytes
+{
+  const std::uint8_t * data{nullptr};
+  std::uint64_t size{0};
+};
+
+/**
+ * @brief ROS message of a mapping whose ROS package was not found at build time.
+ *
+ * The mapping stays registered, so the Contract lists stay aligned, but creating
+ * its Flow Bridge reports kUnsupportedContract.
+ */
+struct UnavailableRosMessage
+{
+};
+
+/**
  * @brief Message-specific ROS/Contract conversion policy.
  *
  * Each registered message pair provides one full specialization containing

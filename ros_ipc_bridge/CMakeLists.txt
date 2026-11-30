@@ -46,6 +46,14 @@ set(QRB_ROS_MSG_DEPENDENCIES
 foreach(_msg_dependency IN LISTS QRB_ROS_MSG_DEPENDENCIES)
   find_package(${_msg_dependency} REQUIRED)
 endforeach()
+# Optional vendor message packages. Without one, its Contract stays registered
+# and a Flow that asks for it fails with kUnsupportedContract.
+find_package(livox_ros_driver2 QUIET)
+if(livox_ros_driver2_FOUND)
+  list(APPEND QRB_ROS_MSG_DEPENDENCIES livox_ros_driver2)
+else()
+  message(STATUS "livox_ros_driver2 not found, the Livox CustomMsg Flow is disabled")
+endif()
 # qrb_ros_transport types of the DmaBuf Contracts; also list them in package.xml.
 set(QRB_ROS_TRANSPORT_DEPENDENCIES
   qrb_ros_transport_image_type
@@ -76,6 +84,10 @@ target_link_libraries(qrb_ros_adapter_ros_flow_bridge PUBLIC
 
 set_target_properties(qrb_ros_adapter_ros_flow_bridge PROPERTIES
   EXPORT_NAME ros_flow_bridge)
+if(livox_ros_driver2_FOUND)
+  target_compile_definitions(qrb_ros_adapter_ros_flow_bridge PUBLIC
+    QRB_ROS_ADAPTER_HAS_LIVOX_ROS_DRIVER2)
+endif()
 ament_target_dependencies(qrb_ros_adapter_ros_flow_bridge PUBLIC
   rclcpp
   ${QRB_ROS_MSG_DEPENDENCIES}
